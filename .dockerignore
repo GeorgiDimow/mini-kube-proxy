@@ -1,0 +1,5 @@
+src/lib
+src/lib64
+src/bin
+src/include
+src/pyvenv.cfg

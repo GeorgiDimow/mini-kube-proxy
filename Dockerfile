@@ -2,11 +2,8 @@ FROM python:3.12.16-slim
 
 WORKDIR /code
 
-# COPY requirements.txt .
+COPY --chmod=755 script.sh script.sh
 
-# RUN pip install -r requirements.txt
+COPY ./src ./src
 
-COPY . .
-
-
-CMD ["python", "src/main.py"]
+CMD ./script.sh
