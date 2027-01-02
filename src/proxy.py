@@ -8,33 +8,47 @@ BACKENDS = [server1, server2, server3]
 servers_len = len(BACKENDS)
 client_counter = 0
 
-async def pipe(reader, writer):
-    while(True):
-        data = await reader.read(4096)
-        if not data:
-            break
-        writer.write(data)
-        await writer.drain()
-    
-    writer.close()
-    await writer.wait_closed()
+async def pipe(reader, writer, timeout=None):
+    try:
+        while(True):
+            try:
+                data = await asyncio.wait_for(reader.read(4096), timeout=timeout)
+            except TimeoutError:
+                print('timeout!')
+                break
+            else:
+                if not data:
+                    break
+                writer.write(data)
+                await writer.drain()
+    finally:
+        writer.close()
+        await writer.wait_closed()
 
 
 async def handle_client(client_reader, client_writer):
     global client_counter
-    backend_index = client_counter % servers_len
-    client_counter = client_counter + 1
+    for _ in range(servers_len):
+        try:
+            backend_index = client_counter % servers_len
+            client_counter = client_counter + 1
 
-    server_reader, server_writer = await asyncio.open_connection(
-        BACKENDS[backend_index][0], BACKENDS[backend_index][1])
+            server_reader, server_writer = await asyncio.open_connection(
+                BACKENDS[backend_index][0], BACKENDS[backend_index][1])
+            
+        except OSError:
+            print("Server on port " + str(BACKENDS[backend_index][1]) + " failed.")
+        else:
 
-    await asyncio.gather(
-        pipe(client_reader, server_writer), 
-        pipe(server_reader, client_writer)
-        )
+            await asyncio.gather(
+                    pipe(client_reader, server_writer), 
+                    pipe(server_reader, client_writer, timeout=10))
+                
+            print("Server port: " + str(BACKENDS[backend_index][1]))
+            break
 
-    print("Server port: " + str(BACKENDS[backend_index][1]))
-        
+    client_writer.close()
+    await client_writer.wait_closed()
 	
 async def main(host, port):
     srv = await asyncio.start_server(
