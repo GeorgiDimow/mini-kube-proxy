@@ -4,39 +4,41 @@ import asyncio
 server1 = ['server1', 9991]
 server2 = ['server2', 9992]
 server3 = ['server3', 9993]
-servers = [server1, server2, server3]
-servers_len = len(servers)
+BACKENDS = [server1, server2, server3]
+servers_len = len(BACKENDS)
 client_counter = 0
 
+async def pipe(reader, writer):
+    while(True):
+        data = await reader.read(4096)
+        if not data:
+            break
+        writer.write(data)
+        await writer.drain()
+    
+    writer.close()
+    await writer.wait_closed()
 
 
-async def client_connected(client_reader, client_writer):
+async def handle_client(client_reader, client_writer):
     global client_counter
-    server = client_counter % servers_len
+    backend_index = client_counter % servers_len
     client_counter = client_counter + 1
 
-    server_reader, server_writer = await asyncio.open_connection(servers[server][0], servers[server][1])
+    server_reader, server_writer = await asyncio.open_connection(
+        BACKENDS[backend_index][0], BACKENDS[backend_index][1])
 
-    client_message = await client_reader.readline()
-    print("Client message: " + client_message.decode())
+    await asyncio.gather(
+        pipe(client_reader, server_writer), 
+        pipe(server_reader, client_writer)
+        )
 
-    server_writer.write(client_message)
-    await server_writer.drain()
-    server_message = await server_reader.readline()
-    client_writer.write(server_message)
-    await client_writer.drain()
-    print("Server message: " + server_message.decode())
-    print("Server port: " + str(servers[server][1]))
-
-    client_writer.close()
-    await client_writer.wait_closed()
-    server_writer.close()
-    await server_writer.wait_closed()
+    print("Server port: " + str(BACKENDS[backend_index][1]))
         
 	
 async def main(host, port):
     srv = await asyncio.start_server(
-        client_connected, host, port)
+        handle_client, host, port)
     await srv.serve_forever()
 
    
