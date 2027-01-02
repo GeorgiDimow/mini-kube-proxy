@@ -1,43 +1,61 @@
 import sys
 import asyncio
 
-server1 = ['127.0.0.1', 9991]
-server2 = ['127.0.0.1', 9992]
-server3 = ['127.0.0.1', 9993]
-servers = [server1, server2, server3]
-servers_len = len(servers)
+server1 = ['server1', 9991]
+server2 = ['server2', 9992]
+server3 = ['server3', 9993]
+BACKENDS = [server1, server2, server3]
+servers_len = len(BACKENDS)
 client_counter = 0
 
-async def client_connected(client_reader, client_writer):
+async def pipe(reader, writer, timeout=None):
+    try:
+        while(True):
+            try:
+                data = await asyncio.wait_for(reader.read(4096), timeout=timeout)
+            except TimeoutError:
+                print('timeout!')
+                break
+            else:
+                if not data:
+                    break
+                writer.write(data)
+                await writer.drain()
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
+async def handle_client(client_reader, client_writer):
     global client_counter
-    server = client_counter % servers_len
-    client_counter = client_counter + 1
+    for _ in range(servers_len):
+        try:
+            backend_index = client_counter % servers_len
+            client_counter = client_counter + 1
 
-    server_reader, server_writer = await asyncio.open_connection(servers[server][0], servers[server][1])
+            server_reader, server_writer = await asyncio.open_connection(
+                BACKENDS[backend_index][0], BACKENDS[backend_index][1])
+            
+        except OSError:
+            print("Server on port " + str(BACKENDS[backend_index][1]) + " failed.")
+        else:
 
-    client_message = await client_reader.readline()
-    print("Client message: " + client_message.decode())
-
-    server_writer.write(client_message)
-    await server_writer.drain()
-    server_message = await server_reader.readline()
-    client_writer.write(server_message)
-    await client_writer.drain()
-    print("Server message: " + server_message.decode())
-    print("Server port: " + str(servers[server][1]))
+            await asyncio.gather(
+                    pipe(client_reader, server_writer), 
+                    pipe(server_reader, client_writer, timeout=10))
+                
+            print("Server port: " + str(BACKENDS[backend_index][1]))
+            break
 
     client_writer.close()
     await client_writer.wait_closed()
-    server_writer.close()
-    await server_writer.wait_closed()
-        
 	
 async def main(host, port):
     srv = await asyncio.start_server(
-        client_connected, host, port)
+        handle_client, host, port)
     await srv.serve_forever()
 
    
 
-sys.exit(asyncio.run(main('127.0.0.1', 8888)))
+sys.exit(asyncio.run(main('0.0.0.0', 8888)))
 

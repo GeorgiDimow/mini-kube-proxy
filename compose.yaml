@@ -1,0 +1,42 @@
+services:
+  server1:
+    image: traefik/whoami
+    command: --port 9991
+    # build: .
+    # init: true
+    # command: python ./src/server.py 0.0.0.0 9991
+    # ports:
+    #   - "9991:9991"
+
+  server2:
+    image: traefik/whoami
+    command: --port 9992
+    # build: .
+    # init: true
+    # command: python ./src/server.py 0.0.0.0 9992
+    # ports:
+    #   - "9992:9992"
+
+  server3:
+    image: traefik/whoami
+    command: --port 9993
+    # build: .
+    # init: true
+    # command: python ./src/server.py 0.0.0.0 9993
+    # ports:
+    #   - "9993:9993"
+
+
+  proxy:
+    build: .
+    init: true
+    command: python ./src/proxy.py
+    depends_on: [server1, server2, server3]   
+    ports:
+      - "8888:8888"
+
+
+  # client:
+  #   build: .
+  #   command: python ./src/client.py proxy 8888
+  #   depends_on: [proxy]
