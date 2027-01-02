@@ -3,9 +3,9 @@ import asyncio
 
     
 
-async def main():
+async def main(host, port):
     reader, writer = await asyncio.open_connection(
-        '127.0.0.1', 8888
+        host, port
     )
 
     writer.write('Hello world\n'.encode())
@@ -18,4 +18,4 @@ async def main():
 
    
 
-sys.exit(asyncio.run(main()))
+sys.exit(asyncio.run(main(sys.argv[1], int(sys.argv[2]))))

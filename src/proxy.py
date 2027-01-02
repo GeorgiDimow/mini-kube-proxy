@@ -1,12 +1,14 @@
 import sys
 import asyncio
 
-server1 = ['127.0.0.1', 9991]
-server2 = ['127.0.0.1', 9992]
-server3 = ['127.0.0.1', 9993]
+server1 = ['server1', 9991]
+server2 = ['server2', 9992]
+server3 = ['server3', 9993]
 servers = [server1, server2, server3]
 servers_len = len(servers)
 client_counter = 0
+
+
 
 async def client_connected(client_reader, client_writer):
     global client_counter
@@ -39,5 +41,5 @@ async def main(host, port):
 
    
 
-sys.exit(asyncio.run(main('127.0.0.1', 8888)))
+sys.exit(asyncio.run(main('0.0.0.0', 8888)))
 
